@@ -35,22 +35,25 @@ import { parseFrontendConfig } from "./frontend-config.js";
 
 function parseArgs(argv) {
   const opts = { base: null, frontendUrl: null, reportPath: null };
-  const rest = [];
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === "--frontend-url") {
-      opts.frontendUrl = argv[++i] ?? null;
-    } else if (arg.startsWith("--frontend-url=")) {
-      opts.frontendUrl = arg.slice("--frontend-url=".length);
-    } else if (arg === "--report") {
-      opts.reportPath = argv[++i] ?? null;
-    } else if (arg.startsWith("--report=")) {
-      opts.reportPath = arg.slice("--report=".length);
-    } else {
-      rest.push(arg);
+    if (!arg.startsWith("-")) {
+      if (opts.base !== null) configError("Only one backend URL is allowed");
+      opts.base = arg;
+      continue;
     }
+
+    const [flag] = arg.split("=", 1);
+    if (flag !== "--frontend-url" && flag !== "--report") {
+      configError(`Unsupported option: ${flag}`);
+    }
+    const value = arg === flag ? argv[++i] : arg.slice(flag.length + 1);
+    if (!value?.trim() || value.startsWith("-")) {
+      configError(`${flag} requires a nonempty value`);
+    }
+    if (flag === "--frontend-url") opts.frontendUrl = value;
+    else opts.reportPath = value;
   }
-  opts.base = rest[0] ?? null;
   return opts;
 }
 
