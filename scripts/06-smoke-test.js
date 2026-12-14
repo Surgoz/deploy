@@ -31,6 +31,7 @@
  *                          (default: the smoke-test BASE URL).
  */
 
+import { writeFileSync } from "node:fs";
 import { parseFrontendConfig } from "./frontend-config.js";
 
 function parseArgs(argv) {
@@ -224,10 +225,21 @@ async function waitForBackend() {
 console.log(`\n▸ SynapsVault smoke test — ${BASE}\n`);
 
 // Wait for the stack to accept traffic before running checks.
+const readinessStartedAt = Date.now();
 try {
   await waitForBackend();
 } catch (err) {
-  console.error(`  ❌ ${err.message}`);
+  const message = sanitize(err.message);
+  console.error(`  ❌ ${message}`);
+  failed++;
+  reportEntries.push({
+    name: "Backend readiness",
+    durationMs: Date.now() - readinessStartedAt,
+    status: "failed",
+    result: null,
+    error: message,
+  });
+  writeReport();
   process.exit(1);
 }
 
@@ -452,8 +464,8 @@ console.log(`\n${"─".repeat(50)}`);
 console.log(`  ${passed} passed  /  ${failed} failed`);
 
 // Optional machine-readable report.
-if (OPTS.reportPath) {
-  const { writeFileSync } = await import("node:fs");
+function writeReport() {
+  if (!OPTS.reportPath) return;
   const report = {
     baseUrl: BASE,
     frontendUrl: OPTS.frontendUrl ?? null,
@@ -471,6 +483,8 @@ if (OPTS.reportPath) {
     failed++;
   }
 }
+
+writeReport();
 
 if (failed === 0) {
   console.log("\n  🎉 All checks passed — ready for SCF submission!\n");
